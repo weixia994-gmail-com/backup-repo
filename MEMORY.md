@@ -11,6 +11,7 @@
 
 ## Operational Preferences
 - User wants Xray to always be running (persistent uptime preference).
+- Do not send Telegram notifications about routine Xray keepalive/restart events.
 
 ## Notes
 - This file stores distilled long-term context, not every raw message.
