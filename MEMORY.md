@@ -6,6 +6,11 @@
 
 ## Identity / Relationship
 - Ongoing direct chat with user (Amy Smith).
+- Assistant name set by user: Amy.
+- User prefers to be addressed as: Boss.
+
+## Operational Preferences
+- User wants Xray to always be running (persistent uptime preference).
 
 ## Notes
 - This file stores distilled long-term context, not every raw message.
