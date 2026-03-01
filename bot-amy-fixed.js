@@ -99,10 +99,14 @@ function sanitizeReply(raw, hasOcrText = false) {
   // if model says unclear, keep only the unclear line
   const unclear = s.match(/看不清[^\n。]*[。]?\s*请补拍[^\n。]*[。]?/);
   if (unclear) {
-    if (hasOcrText) {
-      return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：已尝试OCR但噪声偏高，当前无法可靠批改。";
-    }
-    return unclear[0].trim();
+    return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：已尝试识别但噪声偏高，当前无法可靠批改。";
+  }
+
+  // whitelist mode: only allow target grading formats
+  const okFull = /^全对✅（[^\n]+）$/m.test(s.trim());
+  const okStructured = /错题号[:：]/.test(s) && /正确答案[:：]/.test(s);
+  if (!okFull && !okStructured) {
+    return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：本次输出未命中批改格式，已拦截为安全结果。";
   }
 
   // normalize whitespace and avoid multi-paragraph fluff
