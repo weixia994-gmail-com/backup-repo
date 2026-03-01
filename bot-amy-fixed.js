@@ -71,16 +71,32 @@ async function downloadPhoto(bot, fileId, savePath) {
   fs.writeFileSync(savePath, Buffer.from(r.data));
 }
 
+function ocrScore(text) {
+  if (!text) return 0;
+  const s = String(text).replace(/[＋]/g, "+").replace(/[−—－]/g, "-");
+  const m = s.match(/\d{1,2}[+\-]\d{1,2}[+\-]\d{1,2}\s*=/g);
+  return (m ? m.length : 0);
+}
+
 function runLocalOcr(imagePath) {
-  try {
-    return execFileSync(
-      "tesseract",
-      [imagePath, "stdout", "-l", "eng+chi_sim", "--psm", "6"],
-      { encoding: "utf8", timeout: 20000, maxBuffer: 4 * 1024 * 1024 }
-    ).trim();
-  } catch {
-    return "";
+  const tries = ["6", "11", "4"];
+  let best = "";
+  let bestScore = -1;
+  for (const psm of tries) {
+    try {
+      const out = execFileSync(
+        "tesseract",
+        [imagePath, "stdout", "-l", "eng+chi_sim", "--psm", psm],
+        { encoding: "utf8", timeout: 25000, maxBuffer: 8 * 1024 * 1024 }
+      ).trim();
+      const sc = ocrScore(out);
+      if (sc > bestScore || (sc === bestScore && out.length > best.length)) {
+        best = out;
+        bestScore = sc;
+      }
+    } catch {}
   }
+  return best;
 }
 
 function normOp(ch) {
