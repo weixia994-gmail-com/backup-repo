@@ -102,8 +102,12 @@ async function handler(bot, botRole, msg) {
       from: msg.from
     };
 
-    const reply = sanitizeReply(await chatWithCodex(context));
-    if (reply) await bot.sendMessage(chatId, reply);
+    let reply = sanitizeReply(await chatWithCodex(context));
+    if (!reply) {
+      // never go silent after sanitizer
+      reply = "看不清：第1题。请补拍局部。";
+    }
+    await bot.sendMessage(chatId, reply);
   } catch (e) {
     await bot.sendMessage(chatId, `⚠️ Codex gateway error: ${e.message}`);
   }
