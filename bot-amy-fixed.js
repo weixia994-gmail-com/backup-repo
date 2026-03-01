@@ -79,9 +79,14 @@ function runLocalOcr(imagePath) {
   }
 }
 
+function normOp(ch) {
+  if (["+", "＋"].includes(ch)) return "+";
+  return "-"; // -, −, —, － all treated as minus
+}
+
 function eval3(a, op1, b, op2, c) {
-  let x = op1 === "+" ? a + b : a - b;
-  x = op2 === "+" ? x + c : x - c;
+  let x = normOp(op1) === "+" ? a + b : a - b;
+  x = normOp(op2) === "+" ? x + c : x - c;
   return x;
 }
 
@@ -95,13 +100,13 @@ function gradeByOcrText(ocrText) {
   const items = [];
 
   for (const line of lines) {
-    const m = line.match(/^(?:\D{0,3}(\d{1,2})[\)\.、:]?)?\s*(\d{1,2})\s*([+\-])\s*(\d{1,2})\s*([+\-])\s*(\d{1,2})\s*=\s*(\d{1,2})?/);
+    const m = line.match(/^(?:\D{0,4}(\d{1,2})[\)\.、:]?)?\s*(\d{1,2})\s*([+＋\-−—－])\s*(\d{1,2})\s*([+＋\-−—－])\s*(\d{1,2})\s*=\s*[^\d]{0,3}(\d{1,2})?/);
     if (!m) continue;
     const idx = m[1] ? parseInt(m[1], 10) : null;
     const a = parseInt(m[2], 10), b = parseInt(m[4], 10), c = parseInt(m[6], 10);
     const right = eval3(a, m[3], b, m[5], c);
     const given = m[7] ? parseInt(m[7], 10) : null;
-    items.push({ idx, expr: `${a}${m[3]}${b}${m[5]}${c}`, right, given });
+    items.push({ idx, expr: `${a}${normOp(m[3])}${b}${normOp(m[5])}${c}`, right, given });
   }
 
   if (items.length < 5) return null;
