@@ -22,6 +22,39 @@ const OPENCLAW_AUTH = readGatewayAuth();
 const botOwner = new TelegramBot(BOT1_TOKEN, { polling: true });
 const botShared = new TelegramBot(BOT2_TOKEN, { polling: true });
 
+function setupPollingAutoHeal(bot, name) {
+  let healing = false;
+  const heal = async (reason) => {
+    if (healing) return;
+    healing = true;
+    try {
+      try { await bot.stopPolling(); } catch {}
+      setTimeout(async () => {
+        try {
+          await bot.startPolling({ restart: true });
+          console.log(`♻️ ${name} polling healed: ${reason}`);
+        } catch (e) {
+          console.error(`❌ ${name} polling heal failed:`, e?.message || e);
+        } finally {
+          healing = false;
+        }
+      }, 1500);
+    } catch {
+      healing = false;
+    }
+  };
+
+  bot.on("polling_error", (err) => {
+    console.error(`⚠️ ${name} polling_error:`, err?.message || err);
+    heal("polling_error");
+  });
+
+  bot.on("webhook_error", (err) => {
+    console.error(`⚠️ ${name} webhook_error:`, err?.message || err);
+    heal("webhook_error");
+  });
+}
+
 function canDownload(botRole) {
   return botRole === "owner";
 }
@@ -113,7 +146,17 @@ async function handler(bot, botRole, msg) {
   }
 }
 
+setupPollingAutoHeal(botOwner, "owner-bot");
+setupPollingAutoHeal(botShared, "shared-bot");
+
 botOwner.on("message", msg => handler(botOwner, "owner", msg));
 botShared.on("message", msg => handler(botShared, "shared", msg));
+
+process.on("uncaughtException", (e) => {
+  console.error("uncaughtException:", e?.message || e);
+});
+process.on("unhandledRejection", (e) => {
+  console.error("unhandledRejection:", e?.message || e);
+});
 
 console.log("✅ bot1 (OWNER) + bot2 (SHARED) -> Codex only");
