@@ -79,7 +79,7 @@ function runLocalOcr(imagePath) {
   }
 }
 
-function sanitizeReply(raw) {
+function sanitizeReply(raw, hasOcrText = false) {
   let s = (raw || "").trim();
   if (!s) return "";
 
@@ -98,7 +98,12 @@ function sanitizeReply(raw) {
 
   // if model says unclear, keep only the unclear line
   const unclear = s.match(/看不清[^\n。]*[。]?\s*请补拍[^\n。]*[。]?/);
-  if (unclear) return unclear[0].trim();
+  if (unclear) {
+    if (hasOcrText) {
+      return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：已尝试OCR但噪声偏高，当前无法可靠批改。";
+    }
+    return unclear[0].trim();
+  }
 
   // normalize whitespace and avoid multi-paragraph fluff
   s = s.replace(/\n{3,}/g, "\n\n").trim();
@@ -133,8 +138,11 @@ async function chatWithCodex(context) {
   ].join("\n");
 
   const mediaHint = `媒体信息: photo=${!!context.photo}, video=${!!context.video}, document=${!!context.document}`;
+  const ocrGuard = context.ocrText
+    ? "已提供OCR文本，必须给出批改结果；禁止回复‘看不清/请补拍’。"
+    : "";
   const userPart = `用户原文: ${text || "(无文本，仅媒体)"}`;
-  const prompt = `${ruleBlock}\n${mediaHint}\n${userPart}`;
+  const prompt = `${ruleBlock}\n${ocrGuard}\n${mediaHint}\n${userPart}`;
 
   const r = await axios.post(
     LOCAL_GATEWAY,
@@ -175,13 +183,14 @@ async function handler(bot, botRole, msg) {
         await downloadPhoto(bot, context.photo, tmpImg);
         const ocrText = runLocalOcr(tmpImg);
         if (ocrText) {
+          context.ocrText = ocrText;
           context.text = `${context.text || ""}\nOCR识别文本(可能有误):\n${ocrText.slice(0, 2500)}`;
         }
       } catch {}
       try { fs.unlinkSync(tmpImg); } catch {}
     }
 
-    let reply = sanitizeReply(await chatWithCodex(context));
+    let reply = sanitizeReply(await chatWithCodex(context), !!context.ocrText);
     if (!reply) {
       // never go silent after sanitizer
       reply = "看不清：第1题。请补拍局部。";
