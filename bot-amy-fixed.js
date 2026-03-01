@@ -79,6 +79,41 @@ function runLocalOcr(imagePath) {
   }
 }
 
+function eval3(a, op1, b, op2, c) {
+  let x = op1 === "+" ? a + b : a - b;
+  x = op2 === "+" ? x + c : x - c;
+  return x;
+}
+
+function gradeByOcrText(ocrText) {
+  const t = (ocrText || "").replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
+  const lines = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const items = [];
+
+  for (const line of lines) {
+    const m = line.match(/^(?:\D{0,3}(\d{1,2})[\)\.、:]?)?\s*(\d{1,2})\s*([+\-])\s*(\d{1,2})\s*([+\-])\s*(\d{1,2})\s*=\s*(\d{1,2})?/);
+    if (!m) continue;
+    const idx = m[1] ? parseInt(m[1], 10) : null;
+    const a = parseInt(m[2], 10), b = parseInt(m[4], 10), c = parseInt(m[6], 10);
+    const right = eval3(a, m[3], b, m[5], c);
+    const given = m[7] ? parseInt(m[7], 10) : null;
+    items.push({ idx, expr: `${a}${m[3]}${b}${m[5]}${c}`, right, given });
+  }
+
+  if (items.length < 5) return null;
+
+  const wrong = items.filter(x => Number.isInteger(x.given) && x.given !== x.right);
+  if (!wrong.length) {
+    const idxs = items.map(x => x.idx).filter(x => Number.isInteger(x));
+    const span = idxs.length ? `${Math.min(...idxs)}-${Math.max(...idxs)}` : `已识别${items.length}题`;
+    return `全对✅（${span}）`;
+  }
+
+  const wrongIds = wrong.map(x => (Number.isInteger(x.idx) ? x.idx : `?(${x.expr})`)).join("、");
+  const answers = wrong.map(x => `${Number.isInteger(x.idx) ? x.idx : x.expr}:${x.right}`).join("；");
+  return `错题号：${wrongIds}\n正确答案：${answers}\n一句话点评：其余题目正确，继续保持。`;
+}
+
 function sanitizeReply(raw, hasOcrText = false) {
   let s = (raw || "").trim();
   if (!s) return "";
@@ -188,6 +223,13 @@ async function handler(bot, botRole, msg) {
         const ocrText = runLocalOcr(tmpImg);
         if (ocrText) {
           context.ocrText = ocrText;
+          // deterministic grading first (for oral arithmetic sheets)
+          const direct = gradeByOcrText(ocrText);
+          if (direct) {
+            await bot.sendMessage(chatId, direct);
+            try { fs.unlinkSync(tmpImg); } catch {}
+            return;
+          }
           context.text = `${context.text || ""}\nOCR识别文本(可能有误):\n${ocrText.slice(0, 2500)}`;
         }
       } catch {}
