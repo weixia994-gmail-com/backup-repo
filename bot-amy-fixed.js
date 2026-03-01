@@ -47,7 +47,11 @@ function setupPollingAutoHeal(bot, name) {
   };
 
   bot.on("polling_error", (err) => {
-    console.error(`⚠️ ${name} polling_error:`, err?.message || err);
+    const msg = String(err?.message || err || "");
+    console.error(`⚠️ ${name} polling_error:`, msg);
+    // avoid restart storms on known terminal/ownership errors
+    if (/404 Not Found|error_code":404/i.test(msg)) return;
+    if (/Conflict: terminated by other getUpdates request|error_code":409/i.test(msg)) return;
     heal("polling_error");
   });
 
@@ -92,21 +96,38 @@ function eval3(a, op1, b, op2, c) {
 
 function gradeByOcrText(ocrText) {
   const raw = (ocrText || "");
-  if (/Forwarded from|write a message|Menu\b|Clawdbot|@xserver/i.test(raw)) {
-    return "错题号：未稳定识别\n正确答案：请直接发送作业原图（不要聊天截图）\n一句话点评：当前图片包含聊天界面元素，OCR会被干扰。";
-  }
-  const t = raw.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
+  const t = raw
+    .replace(/[Oo]/g, "0")
+    .replace(/[Il|]/g, "1")
+    .replace(/[＋]/g, "+")
+    .replace(/[−—－]/g, "-");
   const lines = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const items = [];
 
   for (const line of lines) {
-    const m = line.match(/^(?:\D{0,4}(\d{1,2})[\)\.、:]?)?\s*(\d{1,2})\s*([+＋\-−—－])\s*(\d{1,2})\s*([+＋\-−—－])\s*(\d{1,2})\s*=\s*[^\d]{0,3}(\d{1,2})?/);
+    const compact = line.replace(/\s+/g, "");
+    // tolerate noisy prefixes/suffixes from chat screenshots
+    const m = compact.match(/(?:^|\D)(\d{1,2})?\D{0,6}(\d{1,2})([+\-])(\d{1,2})([+\-])(\d{1,2})=\D{0,6}(\d{1,2})?/);
     if (!m) continue;
     const idx = m[1] ? parseInt(m[1], 10) : null;
     const a = parseInt(m[2], 10), b = parseInt(m[4], 10), c = parseInt(m[6], 10);
     const right = eval3(a, m[3], b, m[5], c);
     const given = m[7] ? parseInt(m[7], 10) : null;
     items.push({ idx, expr: `${a}${normOp(m[3])}${b}${normOp(m[5])}${c}`, right, given });
+  }
+
+  // fallback: scan whole text if per-line extraction is weak
+  if (items.length < 5) {
+    const all = t.replace(/\s+/g, "");
+    const re = /(\d{1,2})([+\-])(\d{1,2})([+\-])(\d{1,2})=\D{0,6}(\d{1,2})?/g;
+    let m;
+    while ((m = re.exec(all)) !== null) {
+      const a = parseInt(m[1], 10), b = parseInt(m[3], 10), c = parseInt(m[5], 10);
+      const right = eval3(a, m[2], b, m[4], c);
+      const given = m[6] ? parseInt(m[6], 10) : null;
+      items.push({ idx: null, expr: `${a}${normOp(m[2])}${b}${normOp(m[4])}${c}`, right, given });
+      if (items.length >= 30) break;
+    }
   }
 
   if (items.length < 5) return null;
