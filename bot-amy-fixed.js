@@ -1,0 +1,111 @@
+import TelegramBot from "node-telegram-bot-api";
+import axios from "axios";
+import fs from "fs";
+
+const BOT1_TOKEN = process.env.BOT1_TOKEN || "REPLACE_OWNER_TOKEN";
+const BOT2_TOKEN = process.env.BOT2_TOKEN || "REPLACE_SHARED_TOKEN";
+
+const OPENCLAW_JSON = "/root/.openclaw/openclaw.json";
+const LOCAL_GATEWAY = "http://127.0.0.1:18789/v1/chat/completions";
+const PRIMARY_MODEL = "openai-codex/gpt-5.3-codex";
+
+function readGatewayAuth() {
+  try {
+    const c = JSON.parse(fs.readFileSync(OPENCLAW_JSON, "utf8"));
+    return c?.gateway?.auth?.token || "";
+  } catch {
+    return "";
+  }
+}
+const OPENCLAW_AUTH = readGatewayAuth();
+
+const botOwner = new TelegramBot(BOT1_TOKEN, { polling: true });
+const botShared = new TelegramBot(BOT2_TOKEN, { polling: true });
+
+function canDownload(botRole) {
+  return botRole === "owner";
+}
+
+function sanitizeReply(raw) {
+  let s = (raw || "").trim();
+  if (!s) return "";
+
+  // hard-strip common meta chatter
+  const banned = [
+    /(^|\n)好的[，,。]?\s*我是\s*Amy[。！!]?/gi,
+    /(^|\n)收到[，,。]?\s*我是\s*Amy[。！!]?/gi,
+    /(^|\n)当前[\s\S]{0,40}角色[\s\S]{0,80}/gi,
+    /请告诉我需要你?做什么[。！!]?/gi
+  ];
+  for (const re of banned) s = s.replace(re, "");
+
+  // if model says unclear, keep only the unclear line
+  const unclear = s.match(/看不清[^\n。]*[。]?\s*请补拍[^\n。]*[。]?/);
+  if (unclear) return unclear[0].trim();
+
+  // normalize whitespace and avoid multi-paragraph fluff
+  s = s.replace(/\n{3,}/g, "\n\n").trim();
+  return s;
+}
+
+async function chatWithCodex(context) {
+  const headers = OPENCLAW_AUTH ? { Authorization: `Bearer ${OPENCLAW_AUTH}` } : {};
+  const text = (context.text || "").trim();
+
+  const ruleBlock = [
+    "你是 Amy。默认只用简体中文，简短实用。",
+    "禁止自我介绍；禁止提及角色状态(owner/shared)；禁止说'请告诉我需要我做什么'。",
+    "如果是批改作业请求：直接给结果，不要流程话术。",
+    "批改输出格式固定：错题号：...；正确答案：...；一句话点评：...。",
+    "若全对，仅输出：全对✅（题号范围）。",
+    "看不清时，仅输出：看不清：第X题。请补拍局部。",
+    "当前 role 仅用于权限控制，不要在回复中提及。"
+  ].join("\n");
+
+  const mediaHint = `媒体信息: photo=${!!context.photo}, video=${!!context.video}, document=${!!context.document}`;
+  const userPart = `用户原文: ${text || "(无文本，仅媒体)"}`;
+  const prompt = `${ruleBlock}\n${mediaHint}\n${userPart}`;
+
+  const r = await axios.post(
+    LOCAL_GATEWAY,
+    {
+      model: PRIMARY_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.2
+    },
+    { headers, timeout: 75000 }
+  );
+
+  return r?.data?.choices?.[0]?.message?.content?.trim() || "（空回复）";
+}
+
+async function handler(bot, botRole, msg) {
+  const chatId = msg.chat.id;
+  try { await bot.sendChatAction(chatId, "typing"); } catch {}
+
+  try {
+    if (msg.document?.file_id && !canDownload(botRole)) {
+      await bot.sendMessage(chatId, "🚫 Shared bot cannot download files.");
+      return;
+    }
+
+    const context = {
+      role: botRole,
+      text: msg.text || msg.caption || "",
+      photo: msg.photo?.at(-1)?.file_id || null,
+      video: msg.video?.file_id || null,
+      document: msg.document?.file_id || null,
+      from: msg.from
+    };
+
+    const reply = sanitizeReply(await chatWithCodex(context));
+    if (reply) await bot.sendMessage(chatId, reply);
+  } catch (e) {
+    await bot.sendMessage(chatId, `⚠️ Codex gateway error: ${e.message}`);
+  }
+}
+
+botOwner.on("message", msg => handler(botOwner, "owner", msg));
+botShared.on("message", msg => handler(botShared, "shared", msg));
+
+console.log("✅ bot1 (OWNER) + bot2 (SHARED) -> Codex only");
