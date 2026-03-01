@@ -1,6 +1,8 @@
 import TelegramBot from "node-telegram-bot-api";
 import axios from "axios";
 import fs from "fs";
+import path from "path";
+import { execFileSync } from "child_process";
 
 const BOT1_TOKEN = process.env.BOT1_TOKEN || "REPLACE_OWNER_TOKEN";
 const BOT2_TOKEN = process.env.BOT2_TOKEN || "REPLACE_SHARED_TOKEN";
@@ -57,6 +59,24 @@ function setupPollingAutoHeal(bot, name) {
 
 function canDownload(botRole) {
   return botRole === "owner";
+}
+
+async function downloadPhoto(bot, fileId, savePath) {
+  const fileLink = await bot.getFileLink(fileId);
+  const r = await axios.get(fileLink, { responseType: "arraybuffer", timeout: 30000 });
+  fs.writeFileSync(savePath, Buffer.from(r.data));
+}
+
+function runLocalOcr(imagePath) {
+  try {
+    return execFileSync(
+      "tesseract",
+      [imagePath, "stdout", "-l", "eng+chi_sim", "--psm", "6"],
+      { encoding: "utf8", timeout: 20000, maxBuffer: 4 * 1024 * 1024 }
+    ).trim();
+  } catch {
+    return "";
+  }
 }
 
 function sanitizeReply(raw) {
@@ -147,6 +167,19 @@ async function handler(bot, botRole, msg) {
       document: msg.document?.file_id || null,
       from: msg.from
     };
+
+    // local OCR for photo messages (avoid vision-model dependency)
+    if (context.photo) {
+      const tmpImg = path.join("/tmp", `amy_ocr_${chatId}_${Date.now()}.jpg`);
+      try {
+        await downloadPhoto(bot, context.photo, tmpImg);
+        const ocrText = runLocalOcr(tmpImg);
+        if (ocrText) {
+          context.text = `${context.text || ""}\nOCR识别文本(可能有误):\n${ocrText.slice(0, 2500)}`;
+        }
+      } catch {}
+      try { fs.unlinkSync(tmpImg); } catch {}
+    }
 
     let reply = sanitizeReply(await chatWithCodex(context));
     if (!reply) {
