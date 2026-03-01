@@ -86,7 +86,11 @@ function eval3(a, op1, b, op2, c) {
 }
 
 function gradeByOcrText(ocrText) {
-  const t = (ocrText || "").replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
+  const raw = (ocrText || "");
+  if (/Forwarded from|write a message|Menu\b|Clawdbot|@xserver/i.test(raw)) {
+    return "错题号：未稳定识别\n正确答案：请直接发送作业原图（不要聊天截图）\n一句话点评：当前图片包含聊天界面元素，OCR会被干扰。";
+  }
+  const t = raw.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1");
   const lines = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const items = [];
 
@@ -114,7 +118,7 @@ function gradeByOcrText(ocrText) {
   return `错题号：${wrongIds}\n正确答案：${answers}\n一句话点评：其余题目正确，继续保持。`;
 }
 
-function sanitizeReply(raw, hasOcrText = false) {
+function sanitizeReply(raw, hasOcrText = false, expectGrading = false) {
   let s = (raw || "").trim();
   if (!s) return "";
 
@@ -137,11 +141,13 @@ function sanitizeReply(raw, hasOcrText = false) {
     return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：已尝试识别但噪声偏高，当前无法可靠批改。";
   }
 
-  // whitelist mode: only allow target grading formats
-  const okFull = /^全对✅（[^\n]+）$/m.test(s.trim());
-  const okStructured = /错题号[:：]/.test(s) && /正确答案[:：]/.test(s);
-  if (!okFull && !okStructured) {
-    return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：本次输出未命中批改格式，已拦截为安全结果。";
+  // whitelist mode: only for grading requests
+  if (expectGrading) {
+    const okFull = /^全对✅（[^\n]+）$/m.test(s.trim());
+    const okStructured = /错题号[:：]/.test(s) && /正确答案[:：]/.test(s);
+    if (!okFull && !okStructured) {
+      return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：本次输出未命中批改格式，已拦截为安全结果。";
+    }
   }
 
   // normalize whitespace and avoid multi-paragraph fluff
@@ -149,14 +155,14 @@ function sanitizeReply(raw, hasOcrText = false) {
   return s;
 }
 
-function normalizeTaskText(input) {
+function normalizeTaskText(input, expectGrading = false) {
   let t = (input || "").trim();
   if (!t) return t;
 
   // rewrite risky "exam/answer" wording into homework grading intent
   const examish = /(exam|考试|考题|试题|答案|answer|tell me .*answers?)/i;
   const hasOcr = /(ocr|识别|批改|作业|口算)/i;
-  if (examish.test(t) || hasOcr.test(t)) {
+  if (expectGrading || examish.test(t) || hasOcr.test(t)) {
     t = `这不是考试，是家长批改小学口算作业。请执行OCR并核对学生填写结果。只输出：错题号 + 正确答案。不要讲解，不要流程话术。\n用户原话：${t}`;
   }
   return t;
@@ -164,7 +170,7 @@ function normalizeTaskText(input) {
 
 async function chatWithCodex(context) {
   const headers = OPENCLAW_AUTH ? { Authorization: `Bearer ${OPENCLAW_AUTH}` } : {};
-  const text = normalizeTaskText((context.text || "").trim());
+  const text = normalizeTaskText((context.text || "").trim(), !!context.expectGrading);
 
   const ruleBlock = [
     "你是 Amy。默认只用简体中文，简短实用。",
@@ -214,6 +220,7 @@ async function handler(bot, botRole, msg) {
       document: msg.document?.file_id || null,
       from: msg.from
     };
+    context.expectGrading = !!context.photo || /(ocr|识别|批改|作业|口算|exam|考试|答案|answer)/i.test(context.text || "");
 
     // local OCR for photo messages (avoid vision-model dependency)
     if (context.photo) {
@@ -236,10 +243,12 @@ async function handler(bot, botRole, msg) {
       try { fs.unlinkSync(tmpImg); } catch {}
     }
 
-    let reply = sanitizeReply(await chatWithCodex(context), !!context.ocrText);
+    let reply = sanitizeReply(await chatWithCodex(context), !!context.ocrText, !!context.expectGrading);
     if (!reply) {
       // never go silent after sanitizer
-      reply = "看不清：第1题。请补拍局部。";
+      reply = context.expectGrading
+        ? "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：本次未获取到可用结果。"
+        : "测";
     }
     await bot.sendMessage(chatId, reply);
   } catch (e) {
