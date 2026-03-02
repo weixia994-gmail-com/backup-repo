@@ -183,8 +183,8 @@ function sanitizeReply(raw, hasOcrText = false, expectGrading = false) {
     return "错题号：未稳定识别\n正确答案：请重拍更清晰整页\n一句话点评：已尝试识别但噪声偏高，当前无法可靠批改。";
   }
 
-  // whitelist mode: only for grading requests
-  if (expectGrading) {
+  // whitelist mode: only for grading requests with actual OCR evidence
+  if (expectGrading && hasOcrText) {
     const okFull = /^全对✅（[^\n]+）$/m.test(s.trim());
     const okStructured = /错题号[:：]/.test(s) && /正确答案[:：]/.test(s);
     if (!okFull && !okStructured) {
@@ -262,7 +262,7 @@ async function handler(bot, botRole, msg) {
       document: msg.document?.file_id || null,
       from: msg.from
     };
-    context.expectGrading = !!context.photo || /(ocr|识别|批改|作业|口算|exam|考试|答案|answer)/i.test(context.text || "");
+    context.expectGrading = !!context.photo || /(ocr|识别|批改|口算|exam|考试|答案|answer)/i.test(context.text || "");
 
     // local OCR for photo messages (avoid vision-model dependency)
     if (context.photo) {
