@@ -24,6 +24,21 @@ const OPENCLAW_AUTH = readGatewayAuth();
 const botOwner = new TelegramBot(BOT1_TOKEN, { polling: true });
 const botShared = new TelegramBot(BOT2_TOKEN, { polling: true });
 
+const seenMessages = new Map();
+function isDuplicateMessage(msg) {
+  const key = `${msg.chat?.id || "x"}:${msg.message_id || "x"}`;
+  const now = Date.now();
+  const last = seenMessages.get(key);
+  seenMessages.set(key, now);
+  // lightweight gc
+  if (seenMessages.size > 5000) {
+    for (const [k, t] of seenMessages) {
+      if (now - t > 10 * 60 * 1000) seenMessages.delete(k);
+    }
+  }
+  return !!last;
+}
+
 function setupPollingAutoHeal(bot, name) {
   let healing = false;
   const heal = async (reason) => {
@@ -246,6 +261,7 @@ async function chatWithCodex(context) {
 
 async function handler(bot, botRole, msg) {
   const chatId = msg.chat.id;
+  if (isDuplicateMessage(msg)) return;
   try { await bot.sendChatAction(chatId, "typing"); } catch {}
 
   try {
