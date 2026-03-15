@@ -56,6 +56,20 @@ Things like:
   - `SSH_USER=claw`
   - `SSH_PASSWORD=This-is-1-dog`
 
+### Fallback API #1 (Hidns) — Primary
+
+- Endpoint: `https://openai.good.hidns.vip/v1/chat/completions`
+- Key: `sk-B882bCwUweSeMRscoNwxZw4vxpjXmvWTLBxO5aXC7WAYhfwa`
+- Models: gpt-5.2 (recommended), gpt-5.4, grok-4.1, qwen3.5, glm5, kimi-k2.5, minimax-m2.5
+- Status: ✅ Tested 2026-03-15 — working, supports tool calls on gpt models
+
+### Fallback API #2 (NVIDIA)
+
+- Endpoint: `https://integrate.api.nvidia.com/v1/chat/completions`
+- Key: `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`
+- Model: `moonshotai/kimi-k2.5`
+- Status: ✅ Tested and working (includes reasoning chain)
+
 ## Why Separate?
 
 Skills are shared. Your setup is yours. Keeping them apart means you can update skills without losing your notes, and share skills without leaking your infrastructure.
