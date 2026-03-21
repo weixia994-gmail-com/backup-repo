@@ -1,0 +1,14 @@
+[Unit]
+Description=YouTube API Proxy Service
+After=network.target
+
+[Service]
+Type=simple
+User=claw
+WorkingDirectory=/var/tmp/yt_api
+ExecStart=/usr/bin/python3 /var/tmp/yt_api/yt_api.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

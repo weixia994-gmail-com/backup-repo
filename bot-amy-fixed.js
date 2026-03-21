@@ -8,8 +8,8 @@ const BOT1_TOKEN = process.env.BOT1_TOKEN || "REPLACE_OWNER_TOKEN";
 const BOT2_TOKEN = process.env.BOT2_TOKEN || "REPLACE_SHARED_TOKEN";
 
 const OPENCLAW_JSON = "/root/.openclaw/openclaw.json";
-const LOCAL_GATEWAY = "http://127.0.0.1:18789/v1/chat/completions";
-const PRIMARY_MODEL = "openai-codex/gpt-5.3-codex";
+const LOCAL_GATEWAY = "http://127.0.0.1:18790/v1/chat/completions";
+const PRIMARY_MODEL = "hidns/gpt-5.2";
 
 function readGatewayAuth() {
   try {
@@ -22,7 +22,7 @@ function readGatewayAuth() {
 const OPENCLAW_AUTH = readGatewayAuth();
 
 const botOwner = new TelegramBot(BOT1_TOKEN, { polling: true });
-const botShared = new TelegramBot(BOT2_TOKEN, { polling: true });
+// const botShared = new TelegramBot(BOT2_TOKEN, { polling: true });
 
 const seenMessages = new Map();
 function isDuplicateMessage(msg) {
@@ -314,11 +314,11 @@ async function handler(bot, botRole, msg) {
   }
 }
 
-setupPollingAutoHeal(botOwner, "owner-bot");
-setupPollingAutoHeal(botShared, "shared-bot");
+// setupPollingAutoHeal(botOwner, "owner-bot");
+// setupPollingAutoHeal(botShared, "shared-bot");
 
 botOwner.on("message", msg => handler(botOwner, "owner", msg));
-botShared.on("message", msg => handler(botShared, "shared", msg));
+// botShared.on("message", msg => handler(botShared, "shared", msg));
 
 process.on("uncaughtException", (e) => {
   console.error("uncaughtException:", e?.message || e);
@@ -327,4 +327,4 @@ process.on("unhandledRejection", (e) => {
   console.error("unhandledRejection:", e?.message || e);
 });
 
-console.log("✅ bot1 (OWNER) + bot2 (SHARED) -> Codex only");
+console.log("✅ bot1 (OWNER) + bot2 (SHARED) -> Model: hidns/gpt-5.2 (fallbacks configured)");

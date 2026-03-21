@@ -70,6 +70,20 @@ Things like:
 - Model: `moonshotai/kimi-k2.5`
 - Status: ✅ Tested and working (includes reasoning chain)
 
+### Tavily Search
+
+- API Key: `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`
+- Endpoint: `https://api.tavily.com`
+- 免费额度：1,000 请求/月
+- 功能：实时搜索、网页提取、爬取、研究任务
+
+### Firecrawl
+
+- API Key: `fc-4236fdb37fee4a0ea527a0bebd818321`
+- Endpoint: `https://api.firecrawl.dev/v2`
+- 免费额度：500 credits（一次性）
+- 功能：网页抓取、网站爬取、搜索、地图发现、AI 提取
+
 ## Why Separate?
 
 Skills are shared. Your setup is yours. Keeping them apart means you can update skills without losing your notes, and share skills without leaking your infrastructure.

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feel Pop Music - Chill Vibes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0f0f0f;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+        }
+
+        /* Header with search bar */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 15, 15, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 20px 30px;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(187, 134, 252, 0.2);
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: #bb86fc;
+        }
+
+        .search-container {
+            flex: 1;
+            max-width: 500px;
+            margin: 0 30px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(187, 134, 252, 0.3);
+            border-radius: 25px;
+            color: #ffffff;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #bb86fc;
+            box-shadow: 0 0 20px rgba(187, 134, 252, 0.3);
+        }
+
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        /* Main content */
+        .main {
+            padding: 120px 30px 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .title {
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #bb86fc, #03dac6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 40px;
+        }
+
+        /* Video grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+        }
+
+        @media (max-width: 1024px) {
+            .grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px 20px;
+            }
+            .search-container {
+                margin: 0;
+                max-width: 100%;
+            }
+            .main {
+                padding: 200px 20px 40px;
+            }
+        }
+
+        /* Video card */
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 20px 40px rgba(187, 134, 252, 0.3);
+            border-color: rgba(187, 134, 252, 0.5);
+        }
+
+        .thumbnail-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%;
+            overflow: hidden;
+        }
+
+        .thumbnail {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: opacity 0.3s ease;
+        }
+
+        .play-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .card:hover .play-overlay {
+            opacity: 1;
+        }
+
+        .play-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(187, 134, 252, 0.9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .play-icon::after {
+            content: '';
+            width: 0;
+            height: 0;
+            border-left: 20px solid #0f0f0f;
+            border-top: 12px solid transparent;
+            border-bottom: 12px solid transparent;
+            margin-left: 5px;
+        }
+
+        .card-info {
+            padding: 16px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #ffffff;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .card-meta {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 8px;
+        }
+
+        /* Modal for full player */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            width: 100%;
+            max-width: 900px;
+            background: #1a1a1a;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #bb86fc;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 28px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .close-btn:hover {
+            color: #ffffff;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%;
+        }
+
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+
+        /* No results message */
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 18px;
+            display: none;
+        }
+
+        .no-results.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🎵 Feel Pop</div>
+        <div class="search-container">
+            <input type="text" class="search-input" placeholder="Search songs..." id="searchInput">
+        </div>
+    </div>
+
+    <div class="main">
+        <h1 class="title">Chill Pop Music</h1>
+        <p class="subtitle">28 curated tracks for your vibe • Feel Pop Collection</p>
+
+        <div class="grid" id="videoGrid"></div>
+        <div class="no-results" id="noResults">No songs found matching your search</div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">Video Title</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="video-container" id="videoContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const videos = [
+            {
+                        "id": "NhPzpnTKZPI",
+                        "url": "https://www.youtube.com/watch?v=NhPzpnTKZPI",
+                        "title": "Morning Love - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "DiM6FAvhg9c",
+                        "url": "https://www.youtube.com/watch?v=DiM6FAvhg9c",
+                        "title": "Sunset Drive V2 - Chill Pop Vibes Feel Pop"
+            },
+            {
+                        "id": "DxnSjJeKzJM",
+                        "url": "https://www.youtube.com/watch?v=DxnSjJeKzJM",
+                        "title": "Sunset Drive - Feel Pop - Tropical Chill Vibes"
+            },
+            {
+                        "id": "nYWMIIHedrM",
+                        "url": "https://www.youtube.com/watch?v=nYWMIIHedrM",
+                        "title": "THIS IS ME - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "sQdxQFNTxFs",
+                        "url": "https://www.youtube.com/watch?v=sQdxQFNTxFs",
+                        "title": "YOU ARE LIAR - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "utUw9GSKnEk",
+                        "url": "https://www.youtube.com/watch?v=utUw9GSKnEk",
+                        "title": "SO HERE I STAND - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "mR8TmrEY7_k",
+                        "url": "https://www.youtube.com/watch?v=mR8TmrEY7_k",
+                        "title": "Im Proud Of Who I Became - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "amWpH8L1keY",
+                        "url": "https://www.youtube.com/watch?v=amWpH8L1keY",
+                        "title": "Love In The Morning - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "3x0d4Gbm5c4",
+                        "url": "https://www.youtube.com/watch?v=3x0d4Gbm5c4",
+                        "title": "Sunset Drive - Feel Pop Music"
+            },
+            {
+                        "id": "IFI32MKwf2o",
+                        "url": "https://www.youtube.com/watch?v=IFI32MKwf2o",
+                        "title": "SO HERE I STAND 2026 - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "VeF7ozGRL7I",
+                        "url": "https://www.youtube.com/watch?v=VeF7ozGRL7I",
+                        "title": "IM NOT THE GIRL 2026 - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "HES2CHBjoQ8",
+                        "url": "https://www.youtube.com/watch?v=HES2CHBjoQ8",
+                        "title": "JUST MY HEART 2026 - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "qyGjvukJ3uY",
+                        "url": "https://www.youtube.com/watch?v=qyGjvukJ3uY",
+                        "title": "I DID LAST NIGHT 2026 - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "ZBnHYwwaQGA",
+                        "url": "https://www.youtube.com/watch?v=ZBnHYwwaQGA",
+                        "title": "SAY MY NAME 2026 - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "35fF4ANsuO0",
+                        "url": "https://www.youtube.com/watch?v=35fF4ANsuO0",
+                        "title": "LOVE NEVER END - Feel Pop Chill Pop Music Official Music Video 2026"
+            },
+            {
+                        "id": "1eRhdzT6Yb0",
+                        "url": "https://www.youtube.com/watch?v=1eRhdzT6Yb0",
+                        "title": "HEART REBORN - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "u5eXYJ93LCU",
+                        "url": "https://www.youtube.com/watch?v=u5eXYJ93LCU",
+                        "title": "IN YOUR EYES - Feel Pop Official Music Video"
+            },
+            {
+                        "id": "zbK_2M7wpLQ",
+                        "url": "https://www.youtube.com/watch?v=zbK_2M7wpLQ",
+                        "title": "IM NOT THE GIRL - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "D1onUnYhUT8",
+                        "url": "https://www.youtube.com/watch?v=D1onUnYhUT8",
+                        "title": "LOVE LAST NIGHT - Feel Pop Chill Pop 2025 Official Music Video"
+            },
+            {
+                        "id": "vrn-NbW5pes",
+                        "url": "https://www.youtube.com/watch?v=vrn-NbW5pes",
+                        "title": "MORNING LOVE V2 - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "pe6SA9pjPu0",
+                        "url": "https://www.youtube.com/watch?v=pe6SA9pjPu0",
+                        "title": "I DID LAST NIGHT - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "g0Iq7Loowmw",
+                        "url": "https://www.youtube.com/watch?v=g0Iq7Loowmw",
+                        "title": "NO MORE TEARS - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "6pmdS8f5DoM",
+                        "url": "https://www.youtube.com/watch?v=6pmdS8f5DoM",
+                        "title": "IN THE END - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "sLFmc7TndZE",
+                        "url": "https://www.youtube.com/watch?v=sLFmc7TndZE",
+                        "title": "SAY MY NAME - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "n-e_6rcHvwU",
+                        "url": "https://www.youtube.com/watch?v=n-e_6rcHvwU",
+                        "title": "IF YOU LOVE ME - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "KJkbt8igBv0",
+                        "url": "https://www.youtube.com/watch?v=KJkbt8igBv0",
+                        "title": "I LOST YOU - Feel Pop Chill Pop Music Official Music Video"
+            },
+            {
+                        "id": "w4GlD-cnYKI",
+                        "url": "https://www.youtube.com/watch?v=w4GlD-cnYKI",
+                        "title": "Non Stop Live Music Chill Vibe 2026 - Pop Beat"
+            },
+            {
+                        "id": "IsY9hUBaWrw",
+                        "url": "https://www.youtube.com/watch?v=IsY9hUBaWrw",
+                        "title": "ONE TWO THREE FOUR - Pop Beat Official Music Video"
+            },
+            {
+                        "id": "nRMpWqruXM0",
+                        "url": "https://www.youtube.com/watch?v=nRMpWqruXM0",
+                        "title": "PHONE FACE DOWN - Pop Beat Official Music Video"
+            },
+            {
+                        "id": "wjw1heqk8GA",
+                        "url": "https://www.youtube.com/watch?v=wjw1heqk8GA",
+                        "title": "DJ BE APART WITH ME - Pop Beat Official Music Video"
+            },
+            {
+                        "id": "WT39rBceaUI",
+                        "url": "https://www.youtube.com/watch?v=WT39rBceaUI",
+                        "title": "LOOK AT YOUR HEART - Pop Beat Official Music Video"
+            },
+            {
+                        "id": "dWcaw3a5a6s",
+                        "url": "https://www.youtube.com/watch?v=dWcaw3a5a6s",
+                        "title": "DJ DO YOU LOVE ME - Pop Beat Official Music Video 2026"
+            },
+            {
+                        "id": "YR386qGgp-w",
+                        "url": "https://www.youtube.com/watch?v=YR386qGgp-w",
+                        "title": "I WISH YOU WERE HERE - Pop Beat Official Music Video 2026"
+            },
+            {
+                        "id": "L066twYc4h4",
+                        "url": "https://www.youtube.com/watch?v=L066twYc4h4",
+                        "title": "PLAY IT AGAIN - Feel Pop Chill Official Music Video 2026"
+            },
+            {
+                        "id": "2-ZrOww8eIk",
+                        "url": "https://www.youtube.com/watch?v=2-ZrOww8eIk",
+                        "title": "SO LET THE SKY FALL DOWN - Feel Pop Chill Official Music Video 2026"
+            },
+            {
+                        "id": "3DQIUAxoTfI",
+                        "url": "https://www.youtube.com/watch?v=3DQIUAxoTfI",
+                        "title": "NOW IM COMPLETE WITHOUT YOU - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "pwVtiKDjOb0",
+                        "url": "https://www.youtube.com/watch?v=pwVtiKDjOb0",
+                        "title": "THIS IS MY FINAL LULLABY - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "KDLVuEi7Qf8",
+                        "url": "https://www.youtube.com/watch?v=KDLVuEi7Qf8",
+                        "title": "EVERY MORNING - Feel Pop Chill Official Music Video"
+            },
+            {
+                        "id": "FMhKQsPev3E",
+                        "url": "https://www.youtube.com/watch?v=FMhKQsPev3E",
+                        "title": "NO MORE TEARs - Feel Pop Chill Vibe Official Music Video 2026"
+            }
+];
+
+        function renderVideos(videoList) {
+            const grid = document.getElementById('videoGrid');
+            const noResults = document.getElementById('noResults');
+
+            if (videoList.length === 0) {
+                grid.innerHTML = '';
+                noResults.classList.add('active');
+                return;
+            }
+
+            noResults.classList.remove('active');
+            grid.innerHTML = videoList.map(video => `
+                <div class="card" onclick="openModal('${video.id}', '${video.title.replace(/'/g, "\\'")}')">
+                    <div class="thumbnail-container">
+                        <img class="thumbnail" src="https://img.youtube.com/vi/${video.id}/maxresdefault.jpg" alt="${video.title}" onerror="this.src='https://img.youtube.com/vi/${video.id}/hqdefault.jpg'">
+                        <div class="play-overlay">
+                            <div class="play-icon"></div>
+                        </div>
+                    </div>
+                    <div class="card-info">
+                        <h3 class="card-title">${video.title}</h3>
+                        <p class="card-meta">Feel Pop Music</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openModal(videoId, title) {
+            const modal = document.getElementById('modal');
+            const modalTitle = document.getElementById('modalTitle');
+            const videoContainer = document.getElementById('videoContainer');
+
+            modalTitle.textContent = title;
+            videoContainer.innerHTML = `
+                <iframe
+                    src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0"
+                    frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen>
+                </iframe>
+            `;
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modal');
+            const videoContainer = document.getElementById('videoContainer');
+
+            modal.classList.remove('active');
+            videoContainer.innerHTML = '';
+            document.body.style.overflow = '';
+        }
+
+        // Search functionality
+        const searchInput = document.getElementById('searchInput');
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = videos.filter(video =>
+                video.title.toLowerCase().includes(query)
+            );
+            renderVideos(filtered);
+        });
+
+        // Close modal on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        // Close modal on outside click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') closeModal();
+        });
+
+        // Initial render
+        renderVideos(videos);
+    </script>
+</body>
+</html>

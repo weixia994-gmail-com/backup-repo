@@ -17,6 +17,7 @@
 ## Notes
 - This file stores distilled long-term context, not every raw message.
 - Detailed daily events should go in `memory/YYYY-MM-DD.md`.
+- Boss 明确强调：**读图（image recognition）和听语音转文字**对他非常重要，必须长期保持可用，避免再次出现 Unknown model/404 之类的退化。
 
 ## LanceDB Operational Iron Rules
 - **Dual-Layer Memory Storage (IRON LAW):** 每次遇到坑/经验，必须立即写入 LanceDB 两层记忆：
@@ -26,7 +27,24 @@
      - 模板：`Decision principle ([tag]):[behavioral rule]. Trigger:[when it applies]. Action:[what to do]`
 - **强制校验：** 每次 `memory_store` 后，立刻用锚点关键词 `memory_recall` 验证可检索。
 - **失败重写：** 若召回不到，必须重写并重新存储。
-- **禁止跳步：** 两层都“已存储 + 已验证”之前，不得进入下一个话题。
+- **禁止跳步：** 两层都"已存储 + 已验证"之前，不得进入下一个话题。
+
+## Recent Operational Learnings
+- **SSH exec/heredoc 语法错误：** 遇到 `/bin/sh: Syntax error: Unterminated quoted string`，根因是远程命令过长或 heredoc 解析问题。对策：避免长 one-liner/heredoc，优先使用文件写入（`cat > /tmp/file <<'EOF'` 改用 `printf ... > /tmp/file` 或本地写文件后 `scp/rsync` 推送，或用 Python 写文件。
+- **GUI Automation on Headless:** 使用 noVNC 链（Xvfb + x0vncserver + websockify + Apache）实现无显示器 GUI 控制；安装技能 `guicountrol` 提供 xdotool/wmctrl/dogtail 工具套件。注意：Chrome OOM 风险，已安装 fonts-noto-cjk 并进行内存监控。
+- **YouTube RTMP Push Variant:** 转码（`-c:v libx264` 等）极易因速度不足导致数据中断（`speed < 1x`）；优先使用 `-c:v copy -c:a copy` 直推。若 Studio 显示"无数据"，确认页面使用了正确的 stream key（而非 Default）。
+- **File Permissions on Cloud Containers:** 容器内 `/home/claw` 或类似目录可能初始为 root，导致后续写入失败；发现后执行 `sudo chown -R claw:claw /home/claw`。
+- **FFmpeg Static vs System Binary:** 某些节点（如 Sealos 新实例）的静态 ffmpeg 二进制会 `Segmentation fault`，改用系统包 `ffmpeg` 解决。
+- **Writable Paths:** 容器环境常见 `/home/claw/stream/video` 或 `/data/stream/video` 不可写；应使用 `/home/claw/video` 等确知可写的路径管理素材。
+- **Timestamp Align Parameters:** 时间戳非线性（non-monotonic DTS/PTS）引发音画不同步或输出异常时，使用 `-fflags +genpts -vsync cfr -af aresample=async=1:first_pts=0` 收敛。
+- **ClawCloud Networking:** 旧 SSH 端口（46401/47266/39034）可能退役；实际可用端口应以控制台 Network 页面为准。HTTP 入口域名与 SSH/TCP 入口域名不同；503 常因域名指向错误入口。
+- **Sealos Node Instability:** `tcp.usw-1.sealos.app` 等节点偶发命令中断（exit 255）、DNS 失败、目录权限异常；生产链路建议使用已稳定的节点（如 `:32316`），并在出现 segfault 时快速切换为系统 ffmpeg。
+- **Google Drive Quota:** Service Account 直传个人 My Drive 会触发 `storageQuotaExceeded`；应改用 OAuth 授权流程（Cloud Shell `rclone authorize` 取 token 回填服务器）。
+- **FFmpeg GOP for YouTube:** 关键帧间隔设为 `-g 24 -keyint_min 24 -sc_threshold 0` 满足 YouTube "关键帧 ≤4 秒" 要求，同时避免使用 `-t` 对 HLS 流无效（应改用 `timeout` 做外部时间控制）。
+- **AList Deployment:** 仅修改挂载路径名不表示内容已就绪；必须验证实际文件可见且可访问。
+- **Provider Redundancy:** 关键服务需配置双 provider 自动兜底（如 OpenAI 主、Qwen 备），并监控额度以避免 429 失败。
+- **Xray Backup Preference:** 涉及 hax machine 或 IPv6 操作时，强制使用预留的 Xray 备份链路（`vless://ee188...` 节点）。
+- **Interaction Style:** Boss 偏好结果优先、一步一指令、中文简洁、可复制粘贴；高挫败时减少解释、直接给命令。
 
 ## Coding 方法论（来自 Boss 沉淀）
 - Cross-agent Review：build+review+fix+re-review，交叉审查减少遗漏。
